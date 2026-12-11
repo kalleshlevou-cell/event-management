@@ -15,6 +15,43 @@ function AuthShell({ title, subtitle, children }) {
   );
 }
 
+/** Password input with a show/hide toggle button. */
+function PasswordInput({ value, onChange, placeholder = '••••••••', required = true }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        type={visible ? 'text' : 'password'}
+        required={required}
+        className="input pr-11"
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={() => setVisible((v) => !v)}
+        className="absolute inset-y-0 right-3 flex items-center text-slate-400 hover:text-slate-200 transition"
+        aria-label={visible ? 'Hide password' : 'Show password'}
+      >
+        {visible ? (
+          /* eye-off */
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-5 0-9-4-9-7a9.77 9.77 0 012.168-5.168M6.5 6.5A9.77 9.77 0 0112 5c5 0 9 4 9 7a9.77 9.77 0 01-1.372 2.628M15 12a3 3 0 11-5.196-3M3 3l18 18" />
+          </svg>
+        ) : (
+          /* eye */
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -46,8 +83,10 @@ export function LoginPage() {
         </div>
         <div>
           <label className="label">Password</label>
-          <input type="password" required className="input" value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
+          <PasswordInput
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
         </div>
         {error && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm text-rose-300">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary w-full">{busy ? 'Logging in…' : 'Log in'}</button>
@@ -55,11 +94,6 @@ export function LoginPage() {
       <p className="mt-4 text-center text-sm text-slate-400">
         New here? <Link to="/register" className="font-semibold text-brand-300 hover:text-brand-200">Create an account</Link>
       </p>
-      <div className="mt-6 space-y-1 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
-        <p className="font-semibold text-slate-300">Demo accounts (already seeded)</p>
-        <p>Admin — admin@eventbooking.com / admin123</p>
-        <p>User — user@eventbooking.com / user123</p>
-      </div>
     </AuthShell>
   );
 }
@@ -104,8 +138,11 @@ export function RegisterPage() {
         </div>
         <div>
           <label className="label">Password</label>
-          <input type="password" required className="input" value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="At least 6 characters" />
+          <PasswordInput
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            placeholder="At least 6 characters"
+          />
         </div>
         {error && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm text-rose-300">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary w-full">{busy ? 'Creating account…' : 'Sign up'}</button>
