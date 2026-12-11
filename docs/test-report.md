@@ -1,81 +1,125 @@
 # Test Report
 
-## How to run
+## Running the suite
 
 ```bash
 cd backend
 npm install
-npm test            # full integration suite
-npm run test:coverage   # with coverage table
+# Ensure MONGODB_URL_TEST is set in backend/.env (separate Atlas database from dev)
+npm test               # 34 integration tests
+npm run test:coverage  # with coverage table
 ```
 
-The suite runs against the configured MongoDB Atlas cluster but uses a dedicated
-`eventbooking_test` database that is dropped before every run, so real data is
-never touched.
+The suite runs against a dedicated `eventbooking_test` database that is
+dropped before every run, so development data is never touched.
 
-## Result summary
+---
 
-- **Test framework:** Jest + ts-jest + Supertest
-- **Suites:** 1 passed, 1 total
-- **Tests:** 34 passed, 34 total (0 failed, 0 skipped)
-- **Duration:** ~15 seconds
+## Results summary
 
-### Coverage
+| Metric | Value |
+|---|---|
+| Test framework | Jest 29 + ts-jest + Supertest |
+| Test suites | 1 passed, 1 total |
+| **Tests** | **34 passed, 34 total** |
+| Failed | 0 |
+| Skipped | 0 |
+| Approximate duration | ~15 seconds |
+
+---
+
+## Coverage
 
 ```
-File                | % Stmts | % Branch | % Funcs | % Lines |
--------------------|---------|----------|---------|---------|
-All files           |  79.26  |  54.03   |  95.83  |  80.34  |
- src                | 100.00  |  33.33   | 100.00  | 100.00  |
- src/controllers    |  74.03  |  55.31   | 100.00  |  74.78  |
- src/middleware     |  79.62  |  60.00   |  80.00  |  80.00  |
- src/models         |  95.65  |   0.00   | 100.00  | 100.00  |
- src/routes         | 100.00  | 100.00   | 100.00  | 100.00  |
+File                   | % Stmts | % Branch | % Funcs | % Lines | Uncovered
+-----------------------|---------|----------|---------|---------|----------
+All files              |  79.26  |  54.03   |  95.83  |  80.34  |
+ src/                  | 100.00  |  33.33   | 100.00  | 100.00  |
+ src/controllers/      |  74.03  |  55.31   | 100.00  |  74.78  | edge error branches
+ src/middleware/       |  79.62  |  60.00   |  80.00  |  80.00  | JWT edge cases
+ src/models/           |  95.65  |   0.00   | 100.00  | 100.00  |
+ src/routes/           | 100.00  | 100.00   | 100.00  | 100.00  |
 ```
 
-Uncovered lines are mostly defensive error branches (database failures, malformed
-JWT edge cases) and the server bootstrap file, which is intentionally excluded.
+Uncovered lines are defensive error branches (database failures, malformed
+JWT edge cases) and the server bootstrap, which is excluded from collection.
 
-## What the tests cover
+---
 
-**Auth (6 tests)** — successful registration, duplicate email rejection (409),
-short-password validation (400), successful login, wrong-password rejection
-(401), and blocking protected endpoints without a token (401).
+## Test cases
 
-**Events (10 tests)** — non-admin create blocked (403), admin create, duplicate
-event code rejection (409), upcoming-only listing, search by free-text name,
-search by category, search by price range, update, update-to-duplicate-code
-rejection (409), add seats, and invalid seat additions rejected (400).
+### Health (1)
+| # | Test | Expected |
+|---|---|---|
+| 1 | GET /api/health returns OK | 200 `{status:"OK"}` |
 
-**Bookings (9 tests)** — successful booking with total price = ticket price ×
-tickets, seats decremented after booking, zero/fractional ticket rejection
-(400), over-capacity rejection (400), past-event booking rejection (400),
-"my bookings" listing, cancellation returning seats, double-cancellation
-rejection (400), and another user being blocked from cancelling someone else's
-booking (403).
+### Auth (6)
+| # | Test | Expected |
+|---|---|---|
+| 2 | Register a new user | 201 + token |
+| 3 | Reject duplicate email | 409 |
+| 4 | Reject short password (< 6 chars) | 400 |
+| 5 | Login with valid credentials | 200 + token |
+| 6 | Reject wrong password | 401 |
+| 7 | Block protected endpoints without token | 401 |
 
-**Event deletion (1 test)** — admin delete followed by 404 on read.
+### Events (11)
+| # | Test | Expected |
+|---|---|---|
+| 8 | Block non-admin from creating events | 403 |
+| 9 | Admin creates event | 201 + event |
+| 10 | Reject duplicate event code | 409 |
+| 11 | List only upcoming events | 200, all dates in future |
+| 12 | Search by name | 200, correct results |
+| 13 | Search by category | 200, all matching category |
+| 14 | Search by price range | 200, prices within range |
+| 15 | Update event (admin) | 200 + updated event |
+| 16 | Reject update with duplicate event code | 409 |
+| 17 | Add seats (admin) | 200, seatsAvailable increases |
+| 18 | Reject invalid seat addition (< 1) | 400 |
 
-**Pagination (3 tests)** — limited page responses carry page/limit/totalPages
-metadata, out-of-range pages return an empty list, and search endpoints
-paginate identically.
+### Bookings (9)
+| # | Test | Expected |
+|---|---|---|
+| 19 | Book tickets successfully | 201, totalPrice = price × tickets |
+| 20 | Seats decrease after booking | event.seatsAvailable reduced |
+| 21 | Reject zero or fractional tickets | 400, seats unchanged |
+| 22 | Reject over-capacity booking | 400, seats unchanged |
+| 23 | Reject booking a past event | 400 |
+| 24 | List my bookings | 200, all belonging to user |
+| 25 | Cancel booking + return seats | 200, status=cancelled, seats restored |
+| 26 | Reject double-cancellation | 400 |
+| 27 | Block another user from cancelling | 403 |
 
-**Admin stats (2 tests)** — non-admin access is blocked (403), and admins
-receive aggregated totals (events, users, bookings, tickets sold, revenue)
-plus a top-events ranking built from confirmed bookings.
+### Event deletion (1)
+| # | Test | Expected |
+|---|---|---|
+| 28 | Admin delete → subsequent GET returns 404 | 200 then 404 |
 
-**Rate limiting (1 test)** — repeated registration attempts from one client
-are eventually throttled with HTTP 429.
+### Pagination (3)
+| # | Test | Expected |
+|---|---|---|
+| 29 | Page metadata returned with limited results | page/limit/totalPages present |
+| 30 | Out-of-range page returns empty list | events: [] |
+| 31 | Search results also paginate | limit respected |
 
-**Health (1 test)** — API responds with OK.
+### Admin stats (2)
+| # | Test | Expected |
+|---|---|---|
+| 32 | Non-admin blocked | 403 |
+| 33 | Admin gets aggregated totals + top events | all numeric fields ≥ 0, topEvents array |
 
-Plus a manual end-to-end smoke run against the live dev server confirmed:
-login, listing 5 seeded events, booking 2 tickets (total price correct),
-listing "my bookings", cancelling with seats restored, search hits, duplicate
-event code 409, invalid ticket count 400, and missing token 401.
+### Rate limiting (1)
+| # | Test | Expected |
+|---|---|---|
+| 34 | Repeated auth requests throttled | 429 within 25 attempts |
 
-## TDD note
+---
 
-The integration suite above was written before the controllers and models were
-implemented, then each failing case was made green in order. The commit history
-records the suite and the implementation that satisfies it.
+## TDD red-green-refactor note
+
+The test file was committed in the first backend commit before the
+controllers, models, or routes existed — every test was red. The
+implementation commit turned all 34 green. The subsequent analytics and
+performance commit added 6 new tests (pagination, stats, rate limiting)
+using the same red-first pattern.

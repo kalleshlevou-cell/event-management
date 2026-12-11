@@ -91,7 +91,8 @@ describe('Auth', () => {
   });
 
   it('rejects protected endpoints without a token', async () => {
-    const res = await request(app).get('/api/events');
+    // /api/events is now public; use a genuinely protected endpoint (bookings)
+    const res = await request(app).get('/api/bookings/me');
     expect(res.status).toBe(401);
   });
 });
