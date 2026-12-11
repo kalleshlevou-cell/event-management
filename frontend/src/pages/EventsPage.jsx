@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, getToken } from '../api';
 import EventCard from '../components/EventCard.jsx';
 import BookingModal from '../components/BookingModal.jsx';
@@ -21,11 +22,11 @@ export default function EventsPage() {
   const [bookingEvent, setBookingEvent] = useState(null);
   const [toast, setToast] = useState('');
 
-  // Pagination state driven by the API's page metadata
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
   const loggedIn = Boolean(getToken());
+  const navigate = useNavigate();
 
   const applyPage = (data) => {
     setEvents(data.events || []);
@@ -40,11 +41,7 @@ export default function EventsPage() {
       const data = await api.listEvents(targetPage, 12);
       applyPage(data);
     } catch (err) {
-      setError(
-        err.message.includes('Authentication') && !loggedIn
-          ? 'Log in to browse and book events.'
-          : err.message
-      );
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -101,6 +98,15 @@ export default function EventsPage() {
     () => q || category || dateFrom || dateTo || priceMin || priceMax,
     [q, category, dateFrom, dateTo, priceMin, priceMax]
   );
+
+  // When a guest clicks Book, send them to login
+  const handleBook = (ev) => {
+    if (loggedIn) {
+      setBookingEvent(ev);
+    } else {
+      navigate('/login');
+    }
+  };
 
   return (
     <section>
@@ -163,11 +169,8 @@ export default function EventsPage() {
       )}
 
       {error && (
-        <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-          {error}{' '}
-          {!loggedIn && (
-            <a href="/login" className="font-bold underline">Log in</a>
-          )}
+        <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          {error}
         </div>
       )}
 
@@ -179,16 +182,12 @@ export default function EventsPage() {
         </div>
       ) : events.length === 0 ? (
         <div className="card p-10 text-center text-slate-400">
-          No events match your filters. Try clearing them.
+          No events found. Try clearing the filters.
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {events.map((ev) => (
-            <EventCard
-              key={ev._id}
-              event={ev}
-              onBook={loggedIn ? setBookingEvent : () => (window.location.href = '/login')}
-            />
+            <EventCard key={ev._id} event={ev} onBook={handleBook} />
           ))}
         </div>
       )}
@@ -201,7 +200,6 @@ export default function EventsPage() {
         />
       )}
 
-      {/* Pagination */}
       {totalPages > 1 && !loading && (
         <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
           <button className="btn-ghost" onClick={() => (hasFilters ? searchPage(page - 1) : goToPage(page - 1))} disabled={page <= 1}>

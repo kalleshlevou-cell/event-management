@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
-import { authenticate, requireAdmin } from '../middleware/auth';
+import { authenticate, optionalAuth, requireAdmin } from '../middleware/auth';
 import {
   createEvent,
   getEvents,
@@ -15,11 +15,11 @@ import { bookTickets } from '../controllers/bookingController';
 const router = Router();
 
 // NOTE: /search must be declared before /:id so it is not treated as an id
-router.get('/search', authenticate, searchEvents);
+router.get('/search', optionalAuth, searchEvents);
 
-// Public-in-spirit but protected per spec
-router.get('/', authenticate, getEvents);
-router.get('/:id', authenticate, getEventById);
+// Public read — anyone can browse events; token is attached if present
+router.get('/', optionalAuth, getEvents);
+router.get('/:id', optionalAuth, getEventById);
 
 // Admin-only event management
 router.post(

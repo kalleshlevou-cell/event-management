@@ -52,6 +52,31 @@ export const authenticate = async (
 };
 
 /**
+ * Middleware: Attach user if a valid token is present, but never block
+ * unauthenticated requests. Use this for public-read endpoints where
+ * knowing the caller's identity is useful but not required.
+ */
+export const optionalAuth = async (
+  req: AuthRequest,
+  _res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      const secret = process.env.JWT_SECRET || 'fallback_secret';
+      const decoded = jwt.verify(token, secret) as JwtPayload;
+      const user = await User.findById(decoded.id).select('-password');
+      if (user) req.user = user;
+    }
+  } catch {
+    // Invalid or expired token — just continue as unauthenticated
+  }
+  next();
+};
+
+/**
  * Middleware: Require admin role
  */
 export const requireAdmin = (
