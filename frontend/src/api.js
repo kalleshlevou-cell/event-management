@@ -1,4 +1,6 @@
-const BASE = '/api';
+// In development the Vite proxy forwards /api → http://localhost:5000
+// In production (Vercel) VITE_API_URL is set to the Render backend URL
+const BASE = (import.meta.env.VITE_API_URL || '') + '/api';
 
 /** Read the stored JWT (kept in localStorage for this demo app). */
 export const getToken = () => localStorage.getItem('token');
@@ -32,7 +34,6 @@ async function request(path, { method = 'GET', body } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    // Network-level failure: the API server is unreachable
     throw new Error('Cannot reach the booking API. Start the backend with: cd backend && npm run dev');
   }
 
@@ -44,7 +45,6 @@ async function request(path, { method = 'GET', body } = {}) {
   }
 
   if (!res.ok) {
-    // Surface the server's message when present
     throw new Error(data.message || data.error || `Request failed (${res.status})`);
   }
   return data;
