@@ -9,9 +9,10 @@ const EMPTY_FORM = {
   dateTime: '', ticketPrice: '', seatsAvailable: '', description: '',
 };
 
-/** Admin console: create, update, delete events and add seats. */
+/** Admin console: analytics, plus create, update, delete events and add seats. */
 export default function AdminPage() {
   const [events, setEvents] = useState([]);
+  const [stats, setStats] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState('');
   const [seatsFor, setSeatsFor] = useState({ id: '', seats: '' });
@@ -20,8 +21,9 @@ export default function AdminPage() {
 
   const load = async () => {
     try {
-      const data = await api.listEvents();
-      setEvents(data.events || []);
+      const [ev, st] = await Promise.all([api.listEvents(1, 100), api.adminStats()]);
+      setEvents(ev.events || []);
+      setStats(st);
     } catch (err) {
       setError(err.message);
     }
@@ -132,6 +134,46 @@ export default function AdminPage() {
       )}
       {error && (
         <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
+      )}
+
+      {/* Analytics overview */}
+      {stats && (
+        <div className="mb-10">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            {[
+              { label: 'Upcoming events', value: stats.totals.upcomingEvents },
+              { label: 'Confirmed bookings', value: stats.totals.confirmedBookings },
+              { label: 'Tickets sold', value: stats.totals.ticketsSold },
+              { label: 'Revenue', value: `$${Number(stats.totals.revenue).toFixed(2)}` },
+              { label: 'Registered users', value: stats.totals.totalUsers },
+            ].map((card) => (
+              <div key={card.label} className="card p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{card.label}</p>
+                <p className="mt-1 text-2xl font-extrabold text-white">{card.value}</p>
+              </div>
+            ))}
+          </div>
+          {stats.topEvents?.length > 0 && (
+            <div className="card mt-4 overflow-hidden">
+              <h3 className="border-b border-slate-800 px-5 py-3 text-sm font-bold text-white">Top selling events</h3>
+              <ul className="divide-y divide-slate-800/70">
+                {stats.topEvents.map((t, i) => (
+                  <li key={t.eventId} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
+                    <span className="flex items-center gap-3">
+                      <span className="grid h-6 w-6 place-items-center rounded-lg bg-brand-500/20 text-xs font-bold text-brand-200">{i + 1}</span>
+                      <span className="font-semibold text-slate-200">{t.name}</span>
+                      <span className="font-mono text-xs text-slate-500">{t.eventCode}</span>
+                    </span>
+                    <span className="flex items-center gap-6 text-slate-400">
+                      <span>{t.ticketsSold} tickets</span>
+                      <span className="font-bold text-brand-300">${Number(t.revenue).toFixed(2)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Create / edit form */}

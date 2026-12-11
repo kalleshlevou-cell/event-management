@@ -47,10 +47,10 @@ async function request(path, { method = 'GET', body } = {}) {
 export const api = {
   register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
   login: (payload) => request('/auth/login', { method: 'POST', body: payload }),
-  listEvents: () => request('/events'),
-  searchEvents: (params) => {
+  listEvents: (page = 1, limit = 12) => request(`/events?page=${page}&limit=${limit}`),
+  searchEvents: (params, page = 1, limit = 12) => {
     const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null)
+      Object.entries({ ...params, page, limit }).filter(([, v]) => v !== '' && v !== undefined && v !== null)
     ).toString();
     return request(`/events/search${qs ? `?${qs}` : ''}`);
   },
@@ -62,4 +62,5 @@ export const api = {
   bookTickets: (id, tickets) => request(`/events/${id}/book`, { method: 'POST', body: { tickets } }),
   myBookings: () => request('/bookings/me'),
   cancelBooking: (id) => request(`/bookings/${id}/cancel`, { method: 'POST' }),
+  adminStats: () => request('/admin/stats'),
 };

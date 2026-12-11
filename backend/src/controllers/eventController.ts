@@ -49,17 +49,44 @@ export const createEvent = async (req: AuthRequest, res: Response): Promise<void
   }
 };
 
-/**
- * GET /api/events
- * List all upcoming events
- */
-export const getEvents = async (_req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const events = await Event.find({ dateTime: { $gte: new Date() } })
-      .sort({ dateTime: 1 })
-      .populate('createdBy', 'name email');
+/** Shared pagination helper: validates ?page and ?limit into skip/take. */
+const parsePagination = (query: Record<string, unknown>): { page: number; limit: number; skip: number } => {
+  const page = Math.max(1, parseInt(String(query.page ?? '1'), 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(String(query.limit ?? '24'), 10) || 24));
+  return { page, limit, skip: (page - 1) * limit };
+};
 
-    res.json({ events, count: events.length });
+/**
+ * GET /api/events?page=&limit=&sort=asc|desc
+ * List upcoming events with pagination. Queries use lean() so plain
+ * JavaScript objects are returned instead of hydrated Mongoose documents,
+ * which measurably reduces response time and allocation on large lists.
+ */
+export const getEvents = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
+    const sortDir = req.query.sort === 'desc' ? -1 : 1;
+    const filter = { dateTime: { $gte: new Date() } };
+
+    // Count and fetch in parallel; only the page's documents cross the wire
+    const [events, total] = await Promise.all([
+      Event.find(filter)
+        .sort({ dateTime: sortDir })
+        .skip(skip)
+        .limit(limit)
+        .populate('createdBy', 'name email')
+        .lean(),
+      Event.countDocuments(filter),
+    ]);
+
+    res.json({
+      events,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      total,
+      count: events.length,
+    });
   } catch (error: unknown) {
     const err = error as Error;
     res.status(500).json({ message: 'Failed to fetch events', error: err.message });
@@ -68,7 +95,8 @@ export const getEvents = async (_req: AuthRequest, res: Response): Promise<void>
 
 /**
  * GET /api/events/search
- * Search events by name, venue, category, date range, or price range
+ * Search events by name, venue, category, date range or price range,
+ * with pagination and lean() reads for fast payloads.
  */
 export const searchEvents = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -108,8 +136,21 @@ export const searchEvents = async (req: AuthRequest, res: Response): Promise<voi
       if (priceMax !== undefined) filter.ticketPrice.$lte = Number(priceMax);
     }
 
-    const events = await Event.find(filter).sort({ dateTime: 1 });
-    res.json({ events, count: events.length });
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
+
+    const [events, total] = await Promise.all([
+      Event.find(filter).sort({ dateTime: 1 }).skip(skip).limit(limit).lean(),
+      Event.countDocuments(filter),
+    ]);
+
+    res.json({
+      events,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      total,
+      count: events.length,
+    });
   } catch (error: unknown) {
     const err = error as Error;
     res.status(500).json({ message: 'Search failed', error: err.message });
@@ -118,11 +159,13 @@ export const searchEvents = async (req: AuthRequest, res: Response): Promise<voi
 
 /**
  * GET /api/events/:id
- * Get a single event by ID
+ * Get a single event by ID (lean read)
  */
 export const getEventById = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const event = await Event.findById(req.params.id).populate('createdBy', 'name email');
+    const event = await Event.findById(req.params.id)
+      .populate('createdBy', 'name email')
+      .lean();
     if (!event) {
       res.status(404).json({ message: 'Event not found' });
       return;

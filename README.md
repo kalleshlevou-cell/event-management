@@ -26,6 +26,13 @@ searching, booking and managing event tickets.
 - `PUT /api/events/:id` — update details (admin only).
 - `DELETE /api/events/:id` — delete (admin only).
 - `POST /api/events/:id/add-seats` — add seats (admin only).
+- `GET /api/admin/stats` — aggregated analytics for the admin console
+  (admin only): totals for events, users, bookings, tickets sold and
+  revenue, plus a top-events ranking computed with MongoDB aggregation
+  pipelines on the server, so no documents are shipped to the client.
+
+Event listing and search responses are paginated (`?page=&limit=`, capped at
+100 per page) and include `page`, `limit`, `total` and `totalPages` metadata.
 
 Each event carries a unique event code, name, venue, category, date/time,
 ticket price and seats available.
@@ -56,6 +63,20 @@ ticket price and seats available.
   is still allowed.
 - Admin console: create/update/delete events and add seats, with edit form
   prefilling and duplicate-code errors surfaced inline.
+- Admin analytics: cards for upcoming events, confirmed bookings, tickets
+  sold, revenue and registered users, plus a top-selling events ranking fed
+  by the aggregated stats endpoint.
+- Paginated event browsing with Prev/Next controls on the dashboard and in
+  search results.
+
+### Performance and hardening
+- Read endpoints use Mongoose `lean()` queries, so listings return plain
+  objects instead of hydrated documents.
+- List and search queries run their count and page fetch in parallel with
+  `skip`/`limit` pagination instead of loading whole collections.
+- Responses over 1KB are gzip-compressed; request bodies are capped at 64KB.
+- Login and registration are rate limited (20 requests/minute per client)
+  and return HTTP 429 when throttled.
 
 ## Getting started
 
@@ -117,10 +138,10 @@ coverage table live in [docs/test-report.md](docs/test-report.md).
 ```
 backend/
   src/
-    controllers/    auth, event and booking request handlers
-    middleware/     JWT authentication and admin role guard
+    controllers/    auth, event, booking and stats request handlers
+    middleware/     JWT authentication, admin role guard, rate limiter
     models/          Mongoose schemas: User, Event, Booking
-    routes/          Express routers (auth, events, bookings)
+    routes/          Express routers (auth, events, bookings, stats)
     __tests__/       Jest + Supertest integration suite
     db.ts            connection helper (test/dev database split)
     seed.ts          demo admin, user and events

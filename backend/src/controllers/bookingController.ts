@@ -68,7 +68,8 @@ export const getMyBookings = async (req: AuthRequest, res: Response): Promise<vo
   try {
     const bookings = await Booking.find({ user: req.user!._id })
       .populate('event', 'eventCode name venue category dateTime ticketPrice')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.json({ bookings, count: bookings.length });
   } catch (error: unknown) {

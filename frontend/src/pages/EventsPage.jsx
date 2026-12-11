@@ -21,14 +21,24 @@ export default function EventsPage() {
   const [bookingEvent, setBookingEvent] = useState(null);
   const [toast, setToast] = useState('');
 
+  // Pagination state driven by the API's page metadata
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
   const loggedIn = Boolean(getToken());
 
-  const load = async () => {
+  const applyPage = (data) => {
+    setEvents(data.events || []);
+    setPage(data.page || 1);
+    setTotalPages(data.totalPages || 1);
+  };
+
+  const load = async (targetPage = 1) => {
     setLoading(true);
     setError('');
     try {
-      const data = await api.listEvents();
-      setEvents(data.events || []);
+      const data = await api.listEvents(targetPage, 12);
+      applyPage(data);
     } catch (err) {
       setError(
         err.message.includes('Authentication') && !loggedIn
@@ -42,6 +52,12 @@ export default function EventsPage() {
 
   useEffect(() => { load(); }, []);
 
+  const goToPage = (p) => {
+    if (p < 1 || p > totalPages) return;
+    load(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
@@ -50,22 +66,30 @@ export default function EventsPage() {
   const refreshWithToast = (msg) => {
     showToast(msg);
     setBookingEvent(null);
-    load();
+    load(page);
   };
 
-  const runSearch = async () => {
+  const runSearch = async (searchPage = 1) => {
     setLoading(true);
     setError('');
     try {
-      const data = await api.searchEvents({
-        q, category, dateFrom, dateTo, priceMin, priceMax,
-      });
-      setEvents(data.events || []);
+      const data = await api.searchEvents(
+        { q, category, dateFrom, dateTo, priceMin, priceMax },
+        searchPage,
+        12
+      );
+      applyPage(data);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const searchPage = (p) => {
+    if (p < 1 || p > totalPages) return;
+    runSearch(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const clearFilters = () => {
@@ -175,6 +199,21 @@ export default function EventsPage() {
           onClose={() => setBookingEvent(null)}
           onBooked={refreshWithToast}
         />
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && !loading && (
+        <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
+          <button className="btn-ghost" onClick={() => (hasFilters ? searchPage(page - 1) : goToPage(page - 1))} disabled={page <= 1}>
+            ← Prev
+          </button>
+          <span className="rounded-lg border border-slate-700 bg-slate-900/70 px-4 py-2 text-sm font-semibold text-slate-300">
+            Page {page} of {totalPages}
+          </span>
+          <button className="btn-ghost" onClick={() => (hasFilters ? searchPage(page + 1) : goToPage(page + 1))} disabled={page >= totalPages}>
+            Next →
+          </button>
+        </nav>
       )}
     </section>
   );

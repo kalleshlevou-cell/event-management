@@ -314,3 +314,90 @@ describe('Event deletion', () => {
     expect(get.status).toBe(404);
   });
 });
+
+describe('Pagination', () => {
+  it('returns a limited page with pagination metadata', async () => {
+    const res = await request(app)
+      .get('/api/events')
+      .query({ page: 1, limit: 2 })
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.events.length).toBeLessThanOrEqual(2);
+    expect(res.body.page).toBe(1);
+    expect(res.body.limit).toBe(2);
+    expect(res.body.totalPages).toBeGreaterThanOrEqual(1);
+    expect(res.body.total).toBeGreaterThanOrEqual(res.body.events.length);
+  });
+
+  it('returns an empty page beyond the last one', async () => {
+    const res = await request(app)
+      .get('/api/events')
+      .query({ page: 9999, limit: 5 })
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.events.length).toBe(0);
+  });
+
+  it('paginates search results too', async () => {
+    const res = await request(app)
+      .get('/api/events/search')
+      .query({ page: 1, limit: 1 })
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.events.length).toBeLessThanOrEqual(1);
+    expect(res.body.limit).toBe(1);
+  });
+});
+
+describe('Admin stats', () => {
+  it('blocks non-admin users', async () => {
+    const res = await request(app)
+      .get('/api/admin/stats')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('returns aggregated totals and top events for admins', async () => {
+    const res = await request(app)
+      .get('/api/admin/stats')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+
+    const t = res.body.totals;
+    expect(t.totalEvents).toBeGreaterThanOrEqual(1);
+    expect(t.upcomingEvents).toBeGreaterThanOrEqual(1);
+    expect(t.totalUsers).toBeGreaterThanOrEqual(2);
+    expect(t.totalBookings).toBeGreaterThanOrEqual(2);
+    expect(t.confirmedBookings).toBeGreaterThanOrEqual(1);
+    expect(t.cancelledBookings).toBeGreaterThanOrEqual(1);
+    expect(t.ticketsSold).toBeGreaterThanOrEqual(1);
+    expect(t.revenue).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(res.body.topEvents)).toBe(true);
+    if (res.body.topEvents.length > 0) {
+      const top = res.body.topEvents[0];
+      expect(top.ticketsSold).toBeGreaterThanOrEqual(1);
+      expect(top.name).toBeTruthy();
+      expect(typeof top.revenue).toBe('number');
+    }
+  });
+});
+
+describe('Rate limiting', () => {
+  it('throttles repeated auth attempts with 429', async () => {
+    const email = `rate_${Date.now()}@test.com`;
+    let saw429 = false;
+    // The limiter allows 20 requests per minute per IP+path; hammer the
+    // register endpoint until it is throttled.
+    for (let i = 0; i < 25; i++) {
+      const res = await request(app)
+        .post('/api/auth/register')
+        .send({ name: 'Rate Limit Probe', email: `probe_${i}_${Date.now()}@test.com`, password: 'password123' });
+      if (res.status === 429) {
+        saw429 = true;
+        break;
+      }
+    }
+    expect(saw429).toBe(true);
+    void email;
+  });
+});

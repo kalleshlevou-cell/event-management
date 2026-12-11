@@ -1,10 +1,12 @@
 import path from 'path';
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import dotenv from 'dotenv';
 import authRoutes from './routes/auth';
 import eventRoutes from './routes/events';
 import bookingRoutes from './routes/bookings';
+import statsRoutes from './routes/stats';
 import { connectDB } from './db';
 
 // Always load .env from the backend folder, regardless of the working directory
@@ -19,7 +21,10 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+// Gzip responses larger than 1KB (event lists compress very well)
+app.use(compression({ threshold: 1024 }));
+// Reject oversized bodies early instead of buffering them
+app.use(express.json({ limit: '64kb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -30,6 +35,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/admin', statsRoutes);
 
 // 404 handler
 app.use((_req, res) => {
