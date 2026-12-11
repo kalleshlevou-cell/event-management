@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { formatDateTime, isPast } from '../components/EventCard.jsx';
+import { useToast } from '../components/Toast.jsx';
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'festival', 'other'];
 
@@ -17,7 +18,7 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState('');
   const [seatsFor, setSeatsFor] = useState({ id: '', seats: '' });
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
 
   const load = async () => {
     try {
@@ -76,10 +77,10 @@ export default function AdminPage() {
     try {
       if (editingId) {
         await api.updateEvent(editingId, payload);
-        showNotice('Event updated.');
+        toast('Event updated.', 'success');
       } else {
         await api.createEvent({ ...payload, seatsAvailable: Number(form.seatsAvailable) });
-        showNotice('Event created.');
+        toast('Event created.', 'success');
       }
       setForm(EMPTY_FORM);
       setEditingId('');
@@ -93,7 +94,7 @@ export default function AdminPage() {
     setError('');
     try {
       await api.deleteEvent(id);
-      showNotice(`Deleted "${name}".`);
+      toast(`Deleted "${name}".`, 'success');
       await load();
     } catch (err) {
       setError(err.message);
@@ -110,7 +111,7 @@ export default function AdminPage() {
     try {
       await api.addSeats(id, n);
       setSeatsFor({ id: '', seats: '' });
-      showNotice(`${n} seats added.`);
+      toast(`${n} seats added.`, 'success');
       await load();
     } catch (err) {
       setError(err.message);
