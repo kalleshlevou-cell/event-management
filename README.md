@@ -114,6 +114,18 @@ npm install
 npm run dev               # opens on http://localhost:5173
 ```
 
+### One-command startup (Windows)
+
+From the repository root in PowerShell:
+
+```powershell
+.\start-all.ps1
+```
+
+This installs dependencies if missing and starts both servers. The frontend
+depends on the backend being reachable; if the API is down, the UI shows a
+banner explaining how to start it instead of failing silently.
+
 ### 3. Demo accounts (created by the seed script)
 
 | Role | Email | Password |

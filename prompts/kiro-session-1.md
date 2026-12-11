@@ -111,4 +111,25 @@ page metadata and the compressed transfer size.
 
 ---
 
+## User
+
+app cresh
+
+## Assistant
+
+Diagnosed the report: the frontend dev server was still running on port
+5173, but the backend API process on port 5000 had stopped, so every API
+call from the SPA failed and the site appeared broken. Restarted the
+backend as a detached Node process with stdout/stderr captured under
+backend/logs, then verified the full user path through the Vite proxy:
+health check, login, paginated events, my-bookings list and the admin
+stats endpoint all returned correctly.
+
+Also hardened the failure mode: the frontend fetch wrapper now converts
+network-level failures into a clear banner telling the user how to start
+the backend, and a root-level start-all.ps1 script installs dependencies
+and launches both servers in one command.
+
+---
+
 End of exported history for this session.
