@@ -5,9 +5,10 @@
  */
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import path from 'path';
 import User from './models/User';
 import Event from './models/Event';
-import { connectDB } from './index';
+import { connectDB } from './db';
 
 dotenv.config();
 

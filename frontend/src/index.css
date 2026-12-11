@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-slate-950 text-slate-100 font-display antialiased;
+}
+
+/* Reusable component classes */
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-40;
+}
+.btn-primary {
+  @apply btn bg-brand-500 text-white shadow-lg shadow-brand-500/30 hover:bg-brand-400 hover:shadow-brand-400/40 active:scale-[0.98];
+}
+.btn-ghost {
+  @apply btn border border-slate-700 bg-slate-900/60 text-slate-200 hover:border-brand-500 hover:text-white;
+}
+.btn-danger {
+  @apply btn bg-rose-600/90 text-white hover:bg-rose-500;
+}
+.card {
+  @apply rounded-2xl border border-slate-800 bg-slate-900/70 shadow-xl shadow-slate-950/50 backdrop-blur;
+}
+.input {
+  @apply w-full rounded-xl border border-slate-700 bg-slate-900/80 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30;
+}
+.label {
+  @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400;
+}
+.badge {
+  @apply inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide;
+}
