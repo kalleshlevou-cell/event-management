@@ -54,9 +54,18 @@ const startServer = async () => {
   if (process.env.NODE_ENV === 'test') return; // tests use supertest, no listener
   try {
     await connectDB();
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+    const server = app.listen(PORT);
+    server.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(
+          `Port ${PORT} is already in use. Another backend instance is probably running.\n` +
+            'Stop it first (or close its terminal) and restart this one.'
+        );
+        process.exit(1);
+      }
+      throw err;
     });
+    server.on('listening', () => console.log(`Server running on port ${PORT}`));
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);

@@ -132,4 +132,20 @@ and launches both servers in one command.
 
 ---
 
+## User
+
+[EADDRINUSE stack trace pasted: nodemon crashed because port 5000 was
+already in use by the earlier detached backend instance.]
+
+## Assistant
+
+Identified that the detached backend instance started for the smoke tests
+was still holding port 5000, which made the user's own nodemon dev server
+crash with EADDRINUSE. Stopped that instance, confirmed the port was free,
+and taught the server bootstrap to print an actionable message and exit
+cleanly whenever the port is already taken instead of dumping a raw stack
+trace.
+
+---
+
 End of exported history for this session.
